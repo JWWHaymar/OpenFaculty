@@ -531,12 +531,16 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="audit last-author-is-the-PI")
     ap.add_argument("--field", default="phage",
                     help="a field ukri.py has measured stems for")
+    ap.add_argument("--field-file",
+                    help="path to your own field pack JSON, instead of a "
+                         "shipped name (overrides --field)")
     ap.add_argument("--pages", type=int, default=2)
     ap.add_argument("--per-project", type=int, default=5,
                     help="cap papers read per project, so one prolific grant "
                          "cannot carry the result")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
+    a.field = a.field_file or a.field
     result = audit(a.field, pages=a.pages,
                    max_papers_per_project=a.per_project)
     if a.json:

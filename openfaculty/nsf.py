@@ -38,94 +38,29 @@ import urllib.parse
 import urllib.request
 
 from openfaculty import store
+from openfaculty import fields as _fields
 # NSF's award API is a public service like RePORTER, so the same descriptive
 # agent applies; see the note in `config.POLITE_AGENT`.
 from openfaculty.config import POLITE_AGENT as USER_AGENT
 
 API = "https://www.research.gov/awardapi-service/v1/awards.json"
 
-# NSF's keyword search has no phrase-quoting and no field selection, so the
-# topics are single productive stems and the reasoning happens afterwards in
-# `concepts.understand`. That is the right split anyway: the API narrows, the
-# concept layer judges.
-TOPICS = [
-    "bacteriophage",
-    "phage",
-    "cyanophage",
-    "virome",
-    "lysogeny",
-    "prophage",
-    "viral ecology",
-    "marine microbial ecology",
-    "microbial ecology",
-]
-
-# FIELDS OF STUDY, so this is not a phage tool wearing a general name.
-# ---------------------------------------------------------------------------
-# Added 2026-10-16. The `openfaculty-generalise` release note asked which field to
-# serve second, and the answer was: "You do not need me to pick another
-# subject, that is ridiculous, in the future just pick what makes most sense.
-# Right now I am thinking about Civil engineering or chemical engineering or
-# architecture or Sociology."
-#
-# CIVIL ENGINEERING, chosen because it is the one of his four that breaks
-# BOTH assumptions this tool makes: NIH cannot fund it (so it exercises this
-# module rather than `grants.py`), and its authorship is often alphabetical
-# (so the last-author-is-the-PI heuristic is genuinely on trial). A field NIH
-# *could* fund would have left this module untested.
-#
-# MEASURED BEFORE BEING WRITTEN, against the live API on 2026-10-16, because
-# the module docstring's own rule is that the API narrows and the concept
-# layer judges -- and a keyword list is exactly the kind of thing that gets
-# invented instead of checked. Of 20 awards returned per query:
-#
-#     geotechnical     16/20 in an ECI (Engineering for Civil Infrastructure) program
-#     liquefaction      9/20
-#     structural        7/20
-#     seismic           3/20
-#     pavement          1/20
-#     infrastructure    0/20   <- dropped
-#     hydrology         0/20   <- dropped
-#
-# And the multi-word phrases a human would reach for first are WORSE than
-# useless: "structural engineering" and "civil infrastructure" both returned
-# S-STEM scholarship and EPSCoR capacity-building awards, not research grants,
-# because NSF's keyword search has no phrase quoting. That is the same trap
-# the comment above TOPICS already records for phage, confirmed a second time
-# in a different directorate. So the terms below are single productive stems,
-# and the two that returned nothing relevant are not included.
-FIELDS_OF_STUDY = {
-    "phage": TOPICS,
-    "civil-engineering": [
-        "geotechnical",
-        "liquefaction",
-        "structural",
-        "seismic",
-        "pavement",
-        "earthquake engineering",
-        "construction materials",
-    ],
-}
-
+# Query stems moved to a field pack (G1, 2026-11-29): see
+# `openfaculty/fields/phage.json` and `.../civil-engineering.json` for the
+# measured stems and the methodology notes (NSF's no-phrase-quoting trap,
+# the per-query hit-rate table civil engineering's stems were chosen from).
+# `topics_for` reads whichever pack is requested; this module no longer
+# carries a phage-only literal.
 
 def topics_for(field: str) -> list[str]:
-    """The query stems for a field. Unknown field is an error, not a default.
+    """NSF query stems for a field, from its pack. Unknown field is an error.
 
     RULES #1: silently falling back to phage topics would make
     `--field sociology` return phage labs and look like a working search,
     which is the confident-wrong-answer failure the release standard named as worse than
     no answer at all.
     """
-    try:
-        return FIELDS_OF_STUDY[field]
-    except KeyError:
-        raise SystemExit(
-            f"no such field: {field!r}\n"
-            f"  known: {', '.join(sorted(FIELDS_OF_STUDY))}\n"
-            f"  A field needs its own measured query stems -- see the comment\n"
-            f"  above FIELDS_OF_STUDY for how the civil-engineering ones were\n"
-            f"  chosen. Guessing them produces a confident wrong ordering."
-        ) from None
+    return _fields.load(field).stems_for("nsf")
 
 FIELDS = ",".join([
     "id", "title", "abstractText", "awardeeName", "awardeeStateCode",
@@ -623,9 +558,12 @@ def main() -> int:
     ap.add_argument("--collect", action="store_true")
     ap.add_argument("--pages", type=int, default=4, help="pages of 25 per topic")
     ap.add_argument("--field", default="phage",
-                    choices=sorted(FIELDS_OF_STUDY),
                     help="which field's query stems to sweep "
-                         "(default phage; see FIELDS_OF_STUDY)")
+                         "(default phage; a shipped pack name -- see "
+                         "openfaculty/fields/ -- or use --field-file)")
+    ap.add_argument("--field-file",
+                    help="path to your own field pack JSON, instead of a "
+                         "shipped name (overrides --field)")
     ap.add_argument("--state")
     ap.add_argument("--limit", type=int, default=30)
     ap.add_argument("--min-rel", type=int, default=3, choices=[1, 2, 3, 4])
@@ -634,6 +572,8 @@ def main() -> int:
                     help="fetch the PI address for awards already stored, by "
                          "award ID -- the keyword sweeps cannot reach them all")
     args = ap.parse_args()
+
+    args.field = args.field_file or args.field
 
     if args.backfill_emails:
         print("NSF PI addresses, by award ID\n")

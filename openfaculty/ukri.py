@@ -79,6 +79,7 @@ import urllib.parse
 import urllib.request
 
 from openfaculty import store
+from openfaculty import fields as _fields
 from openfaculty.config import POLITE_AGENT as USER_AGENT
 
 # The FACETED SEARCH endpoint, not `/api/projects`. This is not a style
@@ -164,47 +165,22 @@ RESEARCH_CATEGORIES = frozenset({
 # `concepts.py` already carries a `_PHAGE_DISPLAY` disqualifier regex whose
 # entire job is telling the two apart. Adding it as a collection stem would
 # spend the sweep budget on leads the scorer exists to throw away.
-FIELDS_OF_STUDY = {
-    "phage": [
-        "bacteriophage",
-        "phage",
-        "prophage",
-        "phage therapy",
-        "capsid",
-        "virome",
-        "microbial ecology",
-    ],
-    "civil-engineering": [
-        "infrastructure",
-        "soil mechanics",
-        "seismic",
-        "geotechnical",
-        "pavement",
-        "liquefaction",
-    ],
-}
+# Stems moved into a field pack (G1, 2026-11-29): see
+# `openfaculty/fields/phage.json` / `.../civil-engineering.json`'s `stems.ukri`.
+# The measurement table above (which stem scored what, and why `infrastructure`
+# -- 0/20 on NSF -- scores 24/24 here) is kept as the record of how those
+# numbers were produced; `topics_for` now just reads the pack.
 
 
 def topics_for(field: str) -> list[str]:
-    """The query stems for a field. Unknown field is an error, not a default.
+    """UKRI query stems for a field, from its pack. Unknown field is an error.
 
     Identical refusal to `nsf.topics_for`, for the identical reason: silently
     falling back to phage stems would make `--field sociology` return phage
     labs and look like a working search. A confident wrong ordering is worse
     than no ordering, because the reader cannot see that it is wrong.
     """
-    try:
-        return FIELDS_OF_STUDY[field]
-    except KeyError:
-        raise SystemExit(
-            f"no such field: {field!r}\n"
-            f"  known: {', '.join(sorted(FIELDS_OF_STUDY))}\n"
-            f"  A field needs its own measured query stems, and the ones\n"
-            f"  measured for NSF do NOT transfer -- 'infrastructure' scored\n"
-            f"  0/20 there and 24/24 here. See the comment above\n"
-            f"  FIELDS_OF_STUDY. Guessing them produces a confident wrong\n"
-            f"  ordering."
-        ) from None
+    return _fields.load(field).stems_for("ukri")
 
 
 SCHEMA = """
@@ -575,14 +551,17 @@ def main() -> int:
     ap.add_argument("--pages", type=int, default=2,
                     help="pages of 25 per topic (default 2)")
     ap.add_argument("--field", default="phage",
-                    choices=sorted(FIELDS_OF_STUDY),
                     help="which field's measured query stems to sweep")
+    ap.add_argument("--field-file",
+                    help="path to your own field pack JSON, instead of a "
+                         "shipped name (overrides --field)")
     ap.add_argument("--funder", help="filter the report to one council, "
                                      "e.g. EPSRC, BBSRC, AHRC")
     ap.add_argument("--limit", type=int, default=30)
     ap.add_argument("--min-rel", type=int, default=3, choices=[1, 2, 3, 4])
     ap.add_argument("--why", action="store_true")
     args = ap.parse_args()
+    args.field = args.field_file or args.field
 
     if args.collect:
         print("UKRI Gateway to Research\n")

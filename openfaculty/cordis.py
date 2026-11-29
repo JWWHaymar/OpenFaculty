@@ -58,29 +58,19 @@ import urllib.request
 
 from openfaculty.config import POLITE_AGENT as USER_AGENT
 from openfaculty.people import _row as _paper_row
+from openfaculty import fields as _fields
 
 CORDIS_API = "https://cordis.europa.eu/search/en"
 EPMC_API = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 
-# Query stems per field. Only `phage` is measured live (see module docstring);
-# an unknown field is refused rather than silently defaulting to it, the same
-# discipline `ukri.topics_for` and `nsf.topics_for` already apply, and for the
-# same reason: a confident wrong field reads as a working search.
-FIELDS_OF_STUDY = {
-    "phage": ["phage"],
-}
-
+# Query stems moved into a field pack (G1, 2026-11-29): see
+# `openfaculty/fields/phage.json`'s `stems.cordis` (civil engineering has no
+# CORDIS stems yet -- never measured, so `_field_term` refuses it, same as
+# before this move).
 
 def _field_term(field: str) -> str:
-    try:
-        return FIELDS_OF_STUDY[field][0]
-    except KeyError:
-        raise SystemExit(
-            f"no such field: {field!r}\n"
-            f"  known: {', '.join(sorted(FIELDS_OF_STUDY))}\n"
-            f"  CORDIS query terms are measured live, not guessed; see the "
-            f"module docstring."
-        ) from None
+    terms = _fields.load(field).stems_for("cordis")
+    return terms[0]
 
 
 def _get(url: str, timeout: int = 30) -> str:
@@ -225,12 +215,19 @@ def main() -> int:
     ap = argparse.ArgumentParser(
         description="CORDIS (EU grants) matched to Europe PMC papers, since "
                     "CORDIS itself names no grant holder.")
-    ap.add_argument("--field", default="phage", choices=sorted(FIELDS_OF_STUDY))
+    ap.add_argument("--field", default="phage",
+                    help="shipped pack name or path to your own pack "
+                         "(default phage; CORDIS stems only measured for "
+                         "phage so far)")
+    ap.add_argument("--field-file",
+                    help="path to your own field pack JSON, instead of a "
+                         "shipped name (overrides --field)")
     ap.add_argument("--pages", type=int, default=10,
                     help="pages of 50 CORDIS projects to fetch (default 10, "
                          "covers ~500 projects)")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
+    args.field = args.field_file or args.field
 
     print(f"CORDIS -> Europe PMC, field={args.field}\n")
     counts = collect(field=args.field, pages=args.pages, verbose=not args.quiet)

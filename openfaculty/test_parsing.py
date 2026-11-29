@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import sys
 
-from openfaculty import (concepts, faculty, grants, nsf, outreach, stipend,
-                         store, ukri)
+from openfaculty import (concepts, faculty, fields, grants, nsf, outreach,
+                         stipend, store, ukri)
 
 PASS, FAIL = [], []
 
@@ -329,11 +329,11 @@ check("MRSA resolves to S. aureus",
 # `--field sociology` return phage labs and look like it worked, which is the
 # confident-wrong-answer failure the release standard named as worse than no answer.
 check("the default field is still phage, byte for byte",
-      nsf.topics_for("phage") == nsf.TOPICS, True)
+      nsf.topics_for("phage") == fields.load("phage").stems_for("nsf"), True)
 check("civil engineering has its own measured stems",
       len(nsf.topics_for("civil-engineering")) > 0, True)
 check("and they are NOT the phage stems",
-      nsf.topics_for("civil-engineering") != nsf.TOPICS, True)
+      nsf.topics_for("civil-engineering") != nsf.topics_for("phage"), True)
 check("the multi-word phrases measured as useless are absent",
       any(t in nsf.topics_for("civil-engineering")
           for t in ("infrastructure", "hydrology", "civil infrastructure",

@@ -34,3 +34,6 @@ openfaculty = "openfaculty.cli:main"
 
 [tool.setuptools]
 packages = ["openfaculty"]
+
+[tool.setuptools.package-data]
+openfaculty = ["fields/*.json"]

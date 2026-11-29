@@ -1,0 +1,155 @@
+{
+  "name": "phage",
+  "question": "Is BACTERIOPHAGE BIOLOGY the SUBJECT of this research?\n\n\"Subject\" means the phage (or the bacterial defence against it) is what is being\nstudied: phage biology, phage therapy, phage ecology or genomics, phage-host\ninteraction, phage engineering as a therapeutic, or bacterial antiphage defence\nsystems (CRISPR against phage, restriction-modification, retrons, CBASS).\n\n\"Subject\" is FALSE when phage appears only as a laboratory TOOL or scaffold:\nphage display for antibody discovery, PhIP-seq serology, phage-derived VLP used\nas a vaccine carrier, lambda-red recombineering, M13 as a nanomaterial, or\nphage-display libraries. It is also FALSE when phage is not mentioned at all.",
+  "stems": {
+    "nih": [
+      "phage",
+      "bacteriophage",
+      "\"phage therapy\"",
+      "prophage",
+      "lysogeny",
+      "\"phage defense\"",
+      "\"phage resistance\"",
+      "\"bacterial immune\"",
+      "\"defense system\" bacteria",
+      "\"restriction modification\"",
+      "\"abortive infection\"",
+      "endolysin",
+      "\"Staphylococcus aureus\" genetics",
+      "\"antimicrobial resistance\" bacterial genetics",
+      "\"immune system of bacteria\"",
+      "\"cGAS-like\" bacteria",
+      "\"anti-viral\" bacteria defense"
+    ],
+    "nsf": [
+      "bacteriophage",
+      "phage",
+      "cyanophage",
+      "virome",
+      "lysogeny",
+      "prophage",
+      "viral ecology",
+      "marine microbial ecology",
+      "microbial ecology"
+    ],
+    "ukri": [
+      "bacteriophage",
+      "phage",
+      "prophage",
+      "phage therapy",
+      "capsid",
+      "virome",
+      "microbial ecology"
+    ],
+    "cordis": [
+      "phage"
+    ],
+    "europepmc_therapy": [
+      "TITLE_ABS:\"bacteriophage\"",
+      "TITLE_ABS:\"phage therapy\"",
+      "TITLE_ABS:\"phage biology\"",
+      "TITLE_ABS:\"prophage\"",
+      "TITLE_ABS:\"lysogeny\"",
+      "(TITLE_ABS:\"phage defense\" OR TITLE_ABS:\"phage defence\")",
+      "TITLE_ABS:\"anti-phage\"",
+      "TITLE_ABS:\"phage resistance\"",
+      "TITLE_ABS:\"endolysin\"",
+      "TITLE_ABS:\"cyanophage\"",
+      "TITLE_ABS:\"viral ecology\" AND TITLE_ABS:\"bacteria\"",
+      "(TITLE_ABS:\"CBASS\" OR TITLE_ABS:\"cyclic oligonucleotide-based\")",
+      "TITLE_ABS:\"restriction-modification\""
+    ],
+    "europepmc_synbio": [
+      "TITLE_ABS:\"phage-assisted continuous evolution\"",
+      "TITLE_ABS:\"phage engineering\"",
+      "(TITLE_ABS:\"synthetic phage\" OR TITLE_ABS:\"engineered phage\")",
+      "(TITLE_ABS:\"serine integrase\" OR TITLE_ABS:\"phage integrase\")",
+      "(TITLE_ABS:\"lambda red\" OR TITLE_ABS:\"recombineering\")",
+      "TITLE_ABS:\"T7 RNA polymerase\" AND TITLE_ABS:\"circuit\"",
+      "TITLE_ABS:\"phage display\" AND TITLE_ABS:\"synthetic biology\"",
+      "(TITLE_ABS:\"phagemid\" OR TITLE_ABS:\"M13 phage\" OR TITLE_ABS:\"M13 bacteriophage\")",
+      "TITLE_ABS:\"genetic circuit\" AND TITLE_ABS:\"phage\"",
+      "TITLE_ABS:\"phage-based\" AND TITLE_ABS:\"biosensor\""
+    ],
+    "europepmc_basic": [
+      "(TITLE_ABS:\"phage genome\" OR TITLE_ABS:\"phage genomics\")",
+      "(TITLE_ABS:\"capsid assembly\" OR TITLE_ABS:\"portal protein\")",
+      "(TITLE_ABS:\"tail fiber\" OR TITLE_ABS:\"receptor binding protein\" AND TITLE_ABS:\"phage\")",
+      "(TITLE_ABS:\"phage host range\" OR TITLE_ABS:\"host recognition\" AND TITLE_ABS:\"phage\")",
+      "TITLE_ABS:\"lytic\" AND TITLE_ABS:\"lysogenic\" AND TITLE_ABS:\"decision\"",
+      "(TITLE_ABS:\"phage evolution\" OR TITLE_ABS:\"phage ecology\")",
+      "TITLE_ABS:\"temperate phage\"",
+      "TITLE_ABS:\"phage-host interaction\""
+    ]
+  },
+  "concepts": [
+    {
+      "key": "phage_biology",
+      "label": "phage biology (bench)",
+      "pattern": "(?:\\b\\w*(?:bacterio|jumbo|myco|cyano|coli|entero|halo|sipho|myo|podo|staphylo|strepto)phages?\\b|(?<![A-Za-z])(?<![A-Za-z]-)(?<![A-Za-z]- )\\bphages?\\b)|prophage|lysogen\\w*|lytic\\s+cycle|plaque\\s+assay|top\\s+agar|host\\s+range|efficiency\\s+of\\s+plating|phage\\s+cocktail|phage\\s+therapy|endolysin|virulent\\s+phage",
+      "why": "Bench phage work: plaque assays, host range, lysogeny, therapy cocktails. The core of the field this vocabulary was written for.",
+      "disqualifiers": [
+        "phage\\s+display|phip-?seq|antibody\\s+librar|scfv|nanobod|biopanning|single[- ]domain\\s+antibod",
+        "virus-?like\\s+particle|\\bvlp\\b|spytag|spycatcher|antigen\\s+display|vaccine\\s+platform",
+        "phage[-\\s](?:[\\w\\s-]{0,40}?)?assisted\\s+(?:continuous\\s+|non-?continuous\\s+|near[-\\s]continuous\\s+)?(?:evolution|selection)|\\bpace\\b\\s*\\(|\\bpancs\\b|(?:capsid|head)[\\s\\w()]{0,20}?nanoparticl|phage[\\s\\w-]{0,20}?nanoparticl\\w*\\s+(?:which|that)\\s+serve|bacteriophage\\s+t7\\s+(?:dna\\s+)?(?:ligase|polymerase|rna\\s+polymerase)|t7\\s+rna\\s+polymerase|sp6\\s+rna\\s+polymerase|reference\\s+aerosol|surrogate\\s+virus|\\bms2\\b\\s+(?:as\\s+a\\s+)?(?:surrogate|tracer|reference|control)|lambda[- ]red|recombineer\\w*|phage\\s+mu\\s+(?:for|to|based)|crosslinking-?free\\s+measurement|phage\\s+(?:antibody\\s+)?bead\\s+sorting|phab\\s+sorting|phage\\s+sequencing\\s+assay|phage[- ]based\\s+(?:antibody|serolog)",
+        "resistant\\s+to\\s+(?:the\\s+)?phage\\s+\\w+,?\\s+(?:providing|as)\\s+(?:a\\s+)?(?:unique\\s+)?selection|phage\\s+resistance\\s+as\\s+a\\s+selection|(?:from|of)\\s+bacteriophage\\s+t[0-9]\\s+as\\s+a\\s+model\\s+system|bacteriophage\\s+t[0-9]\\s+(?:replisome|clamp\\s+loader)|(?:replisome|clamp\\s+loader)\\s+from\\s+bacteriophage"
+      ]
+    },
+    {
+      "key": "antiphage_defense",
+      "label": "antiphage defense systems",
+      "pattern": "anti-?phage|defen[cs]e\\s+system|\\bcbass\\b|pycsar|retron|thoeris|restriction[- ]modification|abortive\\s+infection|toxin-?antitoxin|cyclic\\s+oligonucleotide|\\bgabija\\b|\\bhachiman\\b|phage\\s+resistance|phage\\s+defen[cs]e|prokaryotic\\s+(?:adaptive\\s+)?immun\\w*|(?:adaptive\\s+)?immunity\\s+against\\s+(?:their\\s+)?(?:viruses|phages?|bacteriophages?|invad\\w+|mobile\\s+genetic)|crispr[- ]cas\\s+(?:immun|defen|adapt|interferen)\\w*|spacer\\s+acquisition|primed\\s+adaptation|anti-?crispr",
+      "why": "Bacterial immunity: CBASS, retrons, restriction-modification, toxin-antitoxin. Rarely says the word 'antiphage' and is exactly that.",
+      "disqualifiers": []
+    },
+    {
+      "key": "bacterial_genetics",
+      "label": "bacterial genetics",
+      "pattern": "bacterial\\s+genetic|recombineer|lambda\\s+red|allelic\\s+exchange|markerless\\s+deletion|transposon\\s+(mutagenesis|librar|insertion)|knockout\\s+(strain|librar)|bacterial\\s+conjugation|suicide\\s+vector|crispri",
+      "why": "Markerless deletions, recombineering, transposon work: the hands a phage or bacterial-genetics lab actually needs.",
+      "disqualifiers": []
+    },
+    {
+      "key": "amr",
+      "label": "antimicrobial resistance",
+      "pattern": "antimicrobial\\s+resistan|antibiotic\\s+resistan|\\bamr\\b|\\bmdr\\b|multi-?drug[- ]resistan|\\bmic\\b|minimum\\s+inhibitory|susceptibility\\s+testing|checkerboard|synergy\\s+assay",
+      "why": "Antimicrobial resistance: the applied frame most phage-therapy and bacterial-defense funding sits inside.",
+      "disqualifiers": []
+    },
+    {
+      "key": "microbiology_bench",
+      "label": "general microbiology bench work",
+      "pattern": "microbiolog\\w*\\s+(assay|techni|method|lab|bench|culture|testing)|bacteriolog\\w*|aseptic\\s+techni|sterile\\s+techni|overnight\\s+cultur|bacterial\\s+cultur|growth\\s+curve|\\bod600\\b|colony[- ]forming|\\bcfu\\b|streak\\s+plate|anaerobic\\s+(chamber|cultur)|broth\\s+microdilution|\\bmic\\s+(assay|testing|determination)|plating\\s+(assay|efficiency)|serial\\s+dilution",
+      "why": "Routine bacteriology. Necessary but not differentiating: nearly every wet-lab microbiology group does this.",
+      "disqualifiers": []
+    },
+    {
+      "key": "genomics",
+      "label": "microbial genomics / bioinformatics",
+      "pattern": "genome\\s+(assembl|annotat|sequenc)|comparative\\s+genomic|nanopore|illumina|bioinformatic|\\bblast\\b|phylogen\\w*|\\bpangenom|variant\\s+call",
+      "why": "Genome assembly, annotation, comparative work. Adjacent rather than core: a dry-lab group doing this is a different kind of lab from a bench group.",
+      "disqualifiers": []
+    },
+    {
+      "key": "eukaryotic_cell",
+      "label": "eukaryotic cell culture",
+      "pattern": "mammalian\\s+cell|cell\\s+cultur|tissue\\s+cultur|hek\\s?293|\\bcho\\b|hela|primary\\s+cells?|passag\\w+\\s+cells|organoid|ipsc|flow\\s+cytometr|\\bfacs\\b",
+      "why": "Mammalian cell culture. Whether this is `blocked` or `evidenced` for you is in your `profile.json`, not here -- see `config.CONCEPT_RELATIONS`.",
+      "disqualifiers": []
+    },
+    {
+      "key": "clinical_research",
+      "label": "clinical research / trials coordination",
+      "pattern": "clinical\\s+(trial|research\\s+coordinat|protocol)|irb\\b|informed\\s+consent|patient\\s+(recruit|enroll)|case\\s+report\\s+form|\\bgcp\\b|study\\s+coordinat|regulatory\\s+submission",
+      "why": "Trial coordination, IRB, patient enrolment. Not bench science; a different profession that shares job titles with one.",
+      "disqualifiers": []
+    },
+    {
+      "key": "phage_display_method",
+      "label": "phage display / antibody engineering",
+      "pattern": "phage\\s+display|phip-?seq|antibody\\s+librar|scfv|nanobod|biopanning|single[- ]domain\\s+antibod",
+      "why": "Uses the word phage for an antibody method. Recognised so it can be told apart from phage biology, not to score it: bench phage experience does not particularly transfer, and claiming it would overstate.",
+      "disqualifiers": []
+    }
+  ]
+}

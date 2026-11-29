@@ -42,6 +42,7 @@ import urllib.error
 import urllib.request
 
 from openfaculty import store
+from openfaculty import fields as _fields
 # NIH RePORTER is a public API that WANTS to know who is calling it. Spoofing a
 # browser at it buys nothing and would make the politeness claim in the README
 # false, so this is the descriptive agent, shared from `config` so the identity
@@ -50,46 +51,23 @@ from openfaculty.config import POLITE_AGENT as USER_AGENT
 
 API = "https://api.reporter.nih.gov/v2/projects/search"
 
-# Topics for the field this was built for. Each becomes its own query so the
-# matched topic is recorded, rather than collapsing everything into one blob.
-#
-# THREE MEASURED LESSONS ARE ENCODED HERE.
-#
-# 1. `phage` beats `bacteriophage`. FY2026: bacteriophage 278 projects, phage
-#    456. Labs write "phage biology", "jumbophage", "phage defense". The
-#    instinct that a bare `phage` keyword would be too strict was wrong: it is
-#    the term the field actually writes.
-#
-# 2. **A hyphen is an OR.** RePORTER tokenises `anti-phage` into `anti` and
-#    `phage` and returns 11,429 FY2026 projects, including HIV and chemical
-#    library work. A multi-word concept must be QUOTED: `"phage defense"`
-#    returns 16. An unquoted hyphenated term is not a narrow search, it is
-#    almost no search at all.
-#
-# 3. Query the concept, not the jargon. `CBASS` matches ONE project in all of
-#    FY2026 while the field it names is large; the papers say "cGAS-like",
-#    "bacterial immune", "defense system".
-TOPICS = [
-    "phage",
-    "bacteriophage",
-    "\"phage therapy\"",
-    "prophage",
-    "lysogeny",
-    "\"phage defense\"",
-    "\"phage resistance\"",
-    "\"bacterial immune\"",
-    "\"defense system\" bacteria",
-    "\"restriction modification\"",
-    "\"abortive infection\"",
-    "endolysin",
-    "\"Staphylococcus aureus\" genetics",
-    "\"antimicrobial resistance\" bacterial genetics",
-    # One real PI's cGAS-like / bacterial-immunity work uses none of the words
-    # above. The field calls itself several things and the query must too.
-    "\"immune system of bacteria\"",
-    "\"cGAS-like\" bacteria",
-    "\"anti-viral\" bacteria defense",
-]
+# Query stems moved to a field pack (G1, 2026-11-29): see
+# `openfaculty/fields/phage.json` for the phage list and the three measured
+# lessons that produced it (phage beats bacteriophage; a hyphen is an OR so a
+# multi-word concept must be quoted; query the concept, not the jargon --
+# CBASS matches one project, "cGAS-like"/"bacterial immune" matches the
+# field). `topics_for(field)` below reads whichever pack is loaded; this
+# module no longer has a phage-only literal.
+
+
+def topics_for(field: str) -> list[str]:
+    """NIH query stems for a field, from its pack. Unknown field is an error.
+
+    Same refusal as `nsf.topics_for`/`ukri.topics_for`: a field with no
+    measured NIH stems (civil engineering -- NIH cannot fund it) raises
+    rather than silently falling back to phage's.
+    """
+    return _fields.load(field).stems_for("nih")
 
 # Award types to collect. `["1"]` -- new awards only -- was the original filter,
 # on the theory that a NEW award is the earliest signal of a bench seat opening.
@@ -283,13 +261,13 @@ def _row(r: dict, topic: str) -> dict:
 
 
 def collect(years: list[int], verbose: bool = True,
-            max_pages: int = 8) -> tuple[int, int]:
+            max_pages: int = 8, field: str = "phage") -> tuple[int, int]:
     """Returns (leads_seen, leads_new). Idempotent on project_num."""
     seen = new = 0
     with store.connect() as c:
         c.executescript(SCHEMA)
         _migrate(c)
-        for topic in TOPICS:
+        for topic in topics_for(field):
             try:
                 results = fetch_topic(topic, years, max_pages=max_pages)
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
@@ -529,12 +507,20 @@ def main() -> int:
     ap = argparse.ArgumentParser(
         description="Newly funded labs (NIH RePORTER) as a hiring leading indicator.")
     ap.add_argument("--collect", action="store_true", help="fetch new awards")
+    ap.add_argument("--field", default="phage",
+                    help="which field's query stems to sweep (default phage; "
+                         "a shipped pack name or a path to your own pack -- "
+                         "see openfaculty/fields.py)")
+    ap.add_argument("--field-file",
+                    help="path to your own field pack JSON, instead of a "
+                         "shipped name (overrides --field)")
     ap.add_argument("--years", type=int, nargs="+",
                     default=list(range(2015, 2027)),
                     help="fiscal years (default: 2015-2026). A lab is not "
-                         "defined by its current funding: Fischetti's and "
-                         "Vasko's phage grants end in 2014 and both are still "
-                         "phage labs. Measured by recall.py, a 2023-2026 window "
+                         "defined by its current funding: two well-known "
+                         "phage biologists' grants ended in 2014 and both are "
+                         "still phage labs. Measured by recall.py, a "
+                         "2023-2026 window "
                          "scored 74%% against a roster of known phage "
                          "biologists.")
     ap.add_argument("--max-pages", type=int, default=8,
@@ -553,10 +539,11 @@ def main() -> int:
                          "fellowships and conference grants (default 0). Use "
                          "--min-stipend 2 for labs that could actually hire you.")
     args = ap.parse_args()
+    args.field = args.field_file or args.field
 
     if args.collect:
         print(f"NIH RePORTER: NEW awards, FY {args.years}\n")
-        seen, new = collect(args.years, max_pages=args.max_pages)
+        seen, new = collect(args.years, max_pages=args.max_pages, field=args.field)
         print(f"\n{seen} awards examined, {new} new leads stored.\n")
     report(limit=args.limit, state=args.state, min_rel=args.min_rel,
            why=args.why, min_stipend=args.min_stipend)

@@ -46,6 +46,7 @@ import re
 from dataclasses import dataclass, field
 
 from openfaculty.config import EVIDENCED_ORGANISMS, CONCEPT_RELATIONS
+from openfaculty import fields as _fields
 
 # How far the SUBJECT has to outnumber a DISQUALIFIER before the disqualifier is
 # overridden. Swept against 133 independently labelled abstracts; the sweep and
@@ -325,7 +326,7 @@ def normalize(text: str) -> str:
     """
     return _DEHYPHEN_RE.sub("", text or "")
 
-CONCEPTS: tuple[Concept, ...] = (
+_PHAGE_CONCEPTS_SOURCE: tuple[Concept, ...] = (
     Concept(
         "phage_biology", "phage biology (bench)",
         _PHAGE_WORD + r"|prophage|lysogen\w*|lytic\s+cycle|"
@@ -426,6 +427,31 @@ CONCEPTS: tuple[Concept, ...] = (
     ),
 )
 
+# ── CONCEPTS NOW COME FROM A FIELD PACK ─────────────────────────────────────
+# The literal phage `CONCEPTS` tuple that used to be written out here moved
+# verbatim into `openfaculty/fields/phage.json` (G1, 2026-11-29): same keys,
+# same patterns, same disqualifiers, same `why` text. This module builds
+# `Concept` objects from a loaded `fields.FieldPack` instead of defining them
+# itself, so a field with no concept layer yet (civil engineering today)
+# gets an empty tuple rather than this module silently reusing phage's.
+#
+# `_PHAGE_WORD`/`_PHAGE_DISPLAY`/etc. above are kept as the SOURCE the phage
+# pack's patterns were generated from (and as a readable account of each
+# measured defect); they are no longer read at runtime. Regenerating
+# `fields/phage.json` from them is `bench/` tooling's job, not this module's.
+
+
+def concepts_for(pack: "_fields.FieldPack") -> tuple[Concept, ...]:
+    """Build this field's `Concept` objects from a loaded pack."""
+    return tuple(
+        Concept(key=c.key, label=c.label, pattern=c.pattern, why=c.why,
+                disqualifiers=c.disqualifiers)
+        for c in pack.concepts
+    )
+
+
+_DEFAULT_PACK = _fields.load("phage")
+CONCEPTS: tuple[Concept, ...] = concepts_for(_DEFAULT_PACK)
 CONCEPTS_BY_KEY = {c.key: c for c in CONCEPTS}
 
 
@@ -551,13 +577,21 @@ class Understanding:
         return " · ".join(bits) or "no domain concept found"
 
 
-def understand(text: str) -> Understanding:
+def understand(text: str, pack: "_fields.FieldPack | None" = None) -> Understanding:
     """Read a job description or grant abstract for what it is about.
 
     Deterministic and quotable. This is the layer a model would otherwise be
     asked to do badly: naming which organisms and concepts a text invokes is a
     lookup once the vocabulary is written down, and PRINCIPLES says code goes
     where a rule exists.
+
+    `pack` selects the field (default: the phage pack this module always
+    shipped with, so existing callers and the bench numbers are unchanged).
+    Pass a loaded `fields.FieldPack` to read a different field's concepts --
+    `concepts_for(pack)` builds the `Concept` objects once per call; a
+    caller reading many abstracts in one field should build that tuple once
+    and loop `Concept.read` directly rather than calling this per abstract
+    if the loop becomes hot.
     """
     text = normalize(text or "")
     u = Understanding(text_len=len(text))
@@ -575,7 +609,8 @@ def understand(text: str) -> Understanding:
         if found:
             u.groups[group] = sorted(found)
 
-    for concept in CONCEPTS:
+    active_concepts = CONCEPTS if pack is None else concepts_for(pack)
+    for concept in active_concepts:
         reading = concept.read(text)
         if reading:
             u.readings.append(reading)

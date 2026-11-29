@@ -58,6 +58,7 @@ import urllib.request
 from collections import defaultdict
 
 from openfaculty import store
+from openfaculty import fields as _fields
 # Europe PMC and ORCID are public scholarly APIs that want a real identity, so
 # this is the descriptive agent and never a spoofed browser string. One string
 # serves the whole tool; see `config.py` for why its `+url` is the repo.
@@ -67,26 +68,14 @@ from openfaculty.config import POLITE_AGENT as USER_AGENT
 API = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 FULLTEXT = "https://www.ebi.ac.uk/europepmc/webservices/rest/{src}{pid}/fullTextXML"
 
-# Queries are concepts, not one keyword. Same lesson as `grants.TOPICS`: the
+# Queries are concepts, not one keyword. Same lesson as `grants.topics_for`: the
 # field calls itself several things and a single stem answers one of them.
 # Europe PMC supports field-scoped search, so these are phrase queries over
 # title+abstract rather than a full-text grep, which would return any paper that
-# merely cites a phage method.
-TOPICS = [
-    'TITLE_ABS:"bacteriophage"',
-    'TITLE_ABS:"phage therapy"',
-    'TITLE_ABS:"phage biology"',
-    'TITLE_ABS:"prophage"',
-    'TITLE_ABS:"lysogeny"',
-    '(TITLE_ABS:"phage defense" OR TITLE_ABS:"phage defence")',
-    'TITLE_ABS:"anti-phage"',
-    'TITLE_ABS:"phage resistance"',
-    'TITLE_ABS:"endolysin"',
-    'TITLE_ABS:"cyanophage"',
-    'TITLE_ABS:"viral ecology" AND TITLE_ABS:"bacteria"',
-    '(TITLE_ABS:"CBASS" OR TITLE_ABS:"cyclic oligonucleotide-based")',
-    'TITLE_ABS:"restriction-modification"',
-]
+# merely cites a phage method. Moved into the phage field pack (G1,
+# 2026-11-29) as `stems.europepmc_therapy`; this file now loads it rather
+# than defining it, same data, same queries.
+EUROPEPMC_THERAPY_TOPICS = _fields.load("phage").stems_for("europepmc_therapy")
 
 # --- phage as a TOOL, not a subject -----------------------------------------
 # Phage also appears in the literature as a TOOL rather than a subject, and the
@@ -105,40 +94,20 @@ TOPICS = [
 # T7-promoter paper from a mammalian expression lab is phage vocabulary attached
 # to work that is not phage work at all, and `concepts.py` is what keeps that
 # distinction; these queries only decide what gets *read*.
-SYNBIO_TOPICS = [
-    # NOT `OR TITLE_ABS:"PACE"`. That bare acronym returned 1,000 papers on
-    # primary-care inequality, Brexit policy and gaming disorder, and 981 of
-    # them were stored before anyone looked. An acronym is not a concept: the
-    # same lesson as CBASS and ESKAPE, learned again by shipping it.
-    'TITLE_ABS:"phage-assisted continuous evolution"',
-    'TITLE_ABS:"phage engineering"',
-    '(TITLE_ABS:"synthetic phage" OR TITLE_ABS:"engineered phage")',
-    '(TITLE_ABS:"serine integrase" OR TITLE_ABS:"phage integrase")',
-    '(TITLE_ABS:"lambda red" OR TITLE_ABS:"recombineering")',
-    'TITLE_ABS:"T7 RNA polymerase" AND TITLE_ABS:"circuit"',
-    'TITLE_ABS:"phage display" AND TITLE_ABS:"synthetic biology"',
-    # `M13` alone also drifts (a highway, a galaxy, a rifle), so it is pinned
-    # to its phage sense.
-    '(TITLE_ABS:"phagemid" OR TITLE_ABS:"M13 phage" OR TITLE_ABS:"M13 bacteriophage")',
-    'TITLE_ABS:"genetic circuit" AND TITLE_ABS:"phage"',
-    'TITLE_ABS:"phage-based" AND TITLE_ABS:"biosensor"',
-]
+# NOT `OR TITLE_ABS:"PACE"`. That bare acronym returned 1,000 papers on
+# primary-care inequality, Brexit policy and gaming disorder, and 981 of them
+# were stored before anyone looked. An acronym is not a concept: the same
+# lesson as CBASS and ESKAPE, learned again by shipping it. `M13` alone also
+# drifts (a highway, a galaxy, a rifle), so the pack pins it to its phage
+# sense. Also moved into the pack as `stems.europepmc_synbio`.
+EUROPEPMC_SYNBIO_TOPICS = _fields.load("phage").stems_for("europepmc_synbio")
 
 # --- phage as basic biology --------------------------------------------------
 # The structural, genomic and host-interaction work that is neither therapy nor
 # a synthetic-biology tool. A separate track because a lab here is a different
 # kind of lab from a therapy group, and conflating them makes both searches
-# worse.
-BASIC_TOPICS = [
-    '(TITLE_ABS:"phage genome" OR TITLE_ABS:"phage genomics")',
-    '(TITLE_ABS:"capsid assembly" OR TITLE_ABS:"portal protein")',
-    '(TITLE_ABS:"tail fiber" OR TITLE_ABS:"receptor binding protein" AND TITLE_ABS:"phage")',
-    '(TITLE_ABS:"phage host range" OR TITLE_ABS:"host recognition" AND TITLE_ABS:"phage")',
-    'TITLE_ABS:"lytic" AND TITLE_ABS:"lysogenic" AND TITLE_ABS:"decision"',
-    '(TITLE_ABS:"phage evolution" OR TITLE_ABS:"phage ecology")',
-    'TITLE_ABS:"temperate phage"',
-    'TITLE_ABS:"phage-host interaction"',
-]
+# worse. Moved into the pack as `stems.europepmc_basic`.
+EUROPEPMC_BASIC_TOPICS = _fields.load("phage").stems_for("europepmc_basic")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS people_papers (
@@ -480,7 +449,7 @@ def _row(r: dict, topic: str) -> dict | None:
 # The three tracks, so a caller can ask for one. `all` is the default because
 # a phage biologist's options span all three and the concept layer, not the
 # query, decides what actually fits.
-TRACKS = {"therapy": TOPICS, "synbio": SYNBIO_TOPICS, "basic": BASIC_TOPICS}
+TRACKS = {"therapy": EUROPEPMC_THERAPY_TOPICS, "synbio": EUROPEPMC_SYNBIO_TOPICS, "basic": EUROPEPMC_BASIC_TOPICS}
 
 
 def collect(years: tuple[int, int] = (2022, 2026), pages: int = 5,
@@ -500,8 +469,8 @@ def collect(years: tuple[int, int] = (2022, 2026), pages: int = 5,
     only the *scoring* in `concepts.py` is not. See the README's scope table.
     """
     if topics is None:
-        topics = (TOPICS + SYNBIO_TOPICS + BASIC_TOPICS if track == "all"
-                  else TRACKS.get(track, TOPICS))
+        topics = (EUROPEPMC_THERAPY_TOPICS + EUROPEPMC_SYNBIO_TOPICS + EUROPEPMC_BASIC_TOPICS if track == "all"
+                  else TRACKS.get(track, EUROPEPMC_THERAPY_TOPICS))
     seen = new = 0
     with store.connect() as c:
         c.executescript(SCHEMA)
@@ -1266,9 +1235,9 @@ def national(min_papers: int = 2, since: int = 0, per_state: int = 3) -> None:
 
 def track_of(topic: str) -> str:
     """Which of the three tracks a stored paper came from."""
-    if topic in set(SYNBIO_TOPICS):
+    if topic in set(EUROPEPMC_SYNBIO_TOPICS):
         return "synbio"
-    if topic in set(BASIC_TOPICS):
+    if topic in set(EUROPEPMC_BASIC_TOPICS):
         return "basic"
     return "therapy"
 

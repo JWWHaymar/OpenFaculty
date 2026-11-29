@@ -1,0 +1,24 @@
+{
+  "name": "civil-engineering",
+  "question": "Is CIVIL ENGINEERING RESEARCH the SUBJECT of this award?\n\n\"Subject\" means the design, behaviour, or performance of built infrastructure\nis what is being studied: geotechnical engineering, structural engineering,\nseismic/earthquake-resistant design, pavement engineering, or construction\nmaterials for civil infrastructure.\n\n\"Subject\" is FALSE when a civil-engineering TERM appears only as a\ncomparator, background motivation, analogy, or in service of a different\ndiscipline (e.g. \"liquefaction\" in a planetary-science abstract about an icy\nmoon, \"pavement\" in a materials-chemistry abstract about an unrelated\ncoating, \"seismic\" meaning literal earthquake monitoring in a geophysics\nabstract with no engineering design content). It is also FALSE when the term\nis not meaningfully present.",
+  "stems": {
+    "nsf": [
+      "geotechnical",
+      "liquefaction",
+      "structural",
+      "seismic",
+      "pavement",
+      "earthquake engineering",
+      "construction materials"
+    ],
+    "ukri": [
+      "infrastructure",
+      "soil mechanics",
+      "seismic",
+      "geotechnical",
+      "pavement",
+      "liquefaction"
+    ]
+  },
+  "concepts": []
+}
