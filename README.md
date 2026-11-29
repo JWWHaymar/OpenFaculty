@@ -4,13 +4,9 @@
 
 # OpenFaculty
 
-Finding a lab can be frustrating. Find the corresponding author, go to their faculty page, read more into their work, see if they have a grant. Hours of work. OpenFaculty puts you in charge: find funded graduate labs to reach out to in no time!
+Finding a lab can be frustrating, whatever you study. Find the corresponding author, go to their faculty page, read more into their work, see if they have a grant. Hours of work, and the work does not accumulate: every lab is five tabs from scratch. OpenFaculty does that comb for you, from the open scholarly record, for **your** research interest — not just one field.
 
-And it is worse than hours, because the work does not accumulate. You open a paper you liked, scroll to the bottom for the corresponding author, and already you are guessing: the last author is *usually* the PI, but not always. Their affiliation is printed as it was two years ago. You search the university site, find a faculty page that may or may not still exist, and the email on it may or may not still work. Then you want to know whether the lab actually has money, which is a different website entirely. Five tabs for **one** lab, and at the end of it you still do not know whether they can take a student.
-
-Twenty labs later you have a browser full of dead faculty pages and no list.
-
-**OpenFaculty does that comb for you, from the open scholarly record.** It starts from a research topic, finds the people publishing on it, works out which of them run labs, checks whether those labs hold active federal funding, and resolves each one to a current faculty page and contact address. You get a ranked shortlist in your terminal, out of a database on your own machine.
+**What it does:** starts from a research topic, finds the people publishing on it, works out which of them run labs, checks whether those labs hold active federal funding (US or UK), and resolves each one to a current faculty page and contact address. You get a ranked shortlist in your terminal, out of a database on your own machine. It never emails anyone — that is enforced by a test, not a promise (see [below](#what-it-refuses-to-do)).
 
 ```
   28 people who are FUNDED, PUBLISHING and CONTACTABLE
@@ -39,7 +35,46 @@ Declared as Python 3.10+; **tested on 3.12 and 3.14**, each in a fresh virtualen
 
 ---
 
-## The six commands
+## Quickstart
+
+**1. Pick a field pack, or make your own.** A pack is the vocabulary that tells OpenFaculty what your field looks like in a grant abstract. Two ship with the tool:
+
+| pack | measured? | funders wired |
+|---|---|---|
+| `phage` | **Yes** — F1 0.826, AUROC 0.895 on n=133 labelled abstracts (`bench/score.py --field phage`) | NIH, NSF, UKRI |
+| `civil-engineering` | Partial — F1 0.533, AUROC 0.744 on n=70 (`bench/score.py --field civil-engineering`); precision 0.385, so read the leads yourself | NSF, UKRI |
+
+Not your field? Write your own pack with no model call and no API key:
+
+```bash
+openfaculty init-field my-field --terms "your term,another term,a third"
+```
+
+This writes `~/.openfaculty/fields/my-field.json` and prints that its ranking is **UNMEASURED** — see [`docs/field-packs.md`](docs/field-packs.md) for the pack schema and how to bench one against your own labelled leads.
+
+**2. Collect.** `--pages 1` keeps every step small while you try it out; drop it for a real run.
+
+```bash
+openfaculty people --collect --topic "your research topic" --pages 1   # who publishes on this
+openfaculty nsf --collect --field civil-engineering --pages 1          # ① or --field my-field, or --field-file path/to/pack.json
+openfaculty ukri --collect --field civil-engineering --pages 1         # UK money, all seven research councils
+```
+
+NIH RePORTER (`openfaculty grants --collect`) is life-sciences only and has no `--field` flag; it is the `phage` pack's funder.
+
+**3. Shortlist.** For an unmeasured or partially-measured pack, pass `--min-rel 1` and read the leads yourself — the ranking is a concept count, not a calibrated score, until it is benched:
+
+```bash
+openfaculty nsf --collect --field civil-engineering --min-rel 1 --pages 1
+```
+
+Once you've collected people, money and (for the shipped `phage` pack) run `faculty`/`backfill-emails` too, `openfaculty outreach --write` joins FUNDED ∧ PUBLISHING ∧ CONTACTABLE into one ranked file. `outreach` currently reads NIH's `grant_leads` table, so it is wired for `phage` today; a non-NIH pack's funded leads live in the `nsf_leads`/`ukri_leads` tables above instead.
+
+**Worked example (phage), with timings for a full run**, follows below.
+
+---
+
+## Worked example: phage
 
 ```bash
 openfaculty people --collect          # ① who publishes on this
@@ -103,7 +138,7 @@ So a molecular microbiologist can use this today, and so can a marine microbial 
 
 **A civil engineer gets halfway, and the half is worth naming precisely.** `nsf.py --field civil-engineering` and `ukri.py --field civil-engineering` both work and both return real funded labs with named PIs: a live run stored 776 NSF awards and 69 UKRI ones. What does *not* work is the ranking. Measured on that NSF run, **41 of 776 awards (5.3%) produce any concept reading at all**, and on the UKRI run every single lead landed in the bottom tier — because the scorer is reading civil engineering abstracts with a phage vocabulary. The leads are good and the ordering is meaningless, so pass `--min-rel 1` and read them yourself.
 
-Replacing the hand-written topic layer with a general one is a rewrite of the hardest module rather than a configuration flag, and pretending otherwise would waste your time. Until then, **a field that is not on the measured list is REFUSED rather than given phage keywords**, because a confident wrong ordering is worse than no ordering: you cannot see that it is wrong.
+Replacing the hand-written topic layer with a general one is a rewrite of the hardest module rather than a configuration flag, and pretending otherwise would waste your time. Until then, **a field with no measured concept layer is scored by a generic concept count and printed with an UNMEASURED warning, never given phage keywords it did not earn** — a confident wrong ordering is worse than no ordering, so the honest move is to say the ranking cannot be trusted yet, not to refuse the field outright. Write one with `init-field` (see [Quickstart](#quickstart)) and bench it against your own labels (`docs/field-packs.md`) to turn that warning off.
 
 **What generalises is the part most tools get wrong anyway:** taking a name on a paper and reliably landing on the right person's current page.
 

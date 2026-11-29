@@ -56,6 +56,13 @@ THE PIPELINE, IN ORDER
 Each step writes to the same local database, so you can stop after any of them
 and look. Nothing is uploaded, and nothing is ever sent to anyone.
 
+NOT studying phage biology? Most commands below default to the built-in
+`phage` pack. Pick a different shipped pack (`--field civil-engineering`) or
+write your own with `openfaculty init-field NAME --terms "..."` -- no model
+call, no API key. See the README's Quickstart and docs/field-packs.md. A
+pack with no measured concept layer prints an UNMEASURED warning: the leads
+are real, the ranking is a plain concept count until it is benched.
+
   1. openfaculty people --collect
          Reads Europe PMC for papers on the built-in topics (or your own, with
          --topic), takes the LAST author as the PI, and groups by person.
@@ -68,18 +75,19 @@ and look. Nothing is uploaded, and nothing is ever sent to anyone.
          correctly returns nobody. Resolves about 70%.
 
   3. openfaculty grants --collect
-         NIH RePORTER: who has active federal money. ~1 minute.
+         NIH RePORTER: who has active federal money (phage pack only --
+         life sciences). ~1 minute.
 
-     openfaculty nsf --collect
-         NSF: ecology, evolution and marine microbiology, which NIH does not
-         fund and therefore cannot see. ~1 minute.
+     openfaculty nsf --collect --field civil-engineering
+         NSF: pass --field for a non-phage pack (civil-engineering ships;
+         or your own via init-field / --field-file). Defaults to phage.
+         ~1 minute.
 
-     openfaculty ukri --collect
+     openfaculty ukri --collect --field civil-engineering
          UKRI Gateway to Research: all seven UK research councils, including
-         AHRC (humanities) and ESRC (social sciences), which have no US
-         federal equivalent in this tool. It also NAMES the PI rather than
-         inferring them from author order. ~2-3 minutes, because the abstract
-         costs one request per project.
+         AHRC (humanities) and ESRC (social sciences). It also NAMES the PI
+         rather than inferring them from author order. Same --field flag.
+         ~2-3 minutes, because the abstract costs one request per project.
 
   4. openfaculty faculty
          For the ~30% with no address in any paper, reads their university
@@ -89,7 +97,8 @@ and look. Nothing is uploaded, and nothing is ever sent to anyone.
 
   5. openfaculty outreach --write
          The join: people who are funded AND publishing AND reachable, ranked,
-         written to a Markdown file you can actually read.
+         written to a Markdown file you can actually read. Reads NIH's
+         grant_leads table today, so it is wired for the phage pack.
 
 THEN READ IT YOURSELF.
 The shortlist ranks; it does not decide. You know your own field, and you will
