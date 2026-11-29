@@ -42,12 +42,18 @@ different KeyError from each of five call sites the way the old per-module
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field as _dc_field
 from pathlib import Path
 
 PACKS_DIR = Path(__file__).resolve().parent / "fields"
 
 REQUIRED_KEYS = ("name", "question", "stems", "concepts")
+
+# The sources a hand-written, no-model `init-field` pack gets a stem for.
+# `europepmc_*` (phage's three Europe PMC tracks) are a phage-specific
+# refinement, not a general source, so they are not generated here.
+INIT_FIELD_SOURCES = ("nih", "nsf", "ukri", "cordis")
 
 
 @dataclass(frozen=True)
@@ -67,6 +73,12 @@ class FieldPack:
     stems: dict[str, list[str]] = _dc_field(default_factory=dict)
     concepts: tuple[ConceptSpec, ...] = ()
     source_path: str = ""
+    # True only for a pack with a MEASURED bench (shipped with the package
+    # and benched in `bench/`). A pack written by `init-field` -- or any
+    # user pack that does not opt in -- is unmeasured: its ranking is a
+    # generic concept count, not a calibrated scorer, and every caller that
+    # ranks with it must say so. See `concepts.generic_relevance`.
+    measured: bool = False
 
     def stems_for(self, source: str) -> list[str]:
         """Query stems for one source (nih/nsf/ukri/cordis).
@@ -133,29 +145,56 @@ def shipped_packs() -> list[str]:
     return sorted(p.stem for p in PACKS_DIR.glob("*.json"))
 
 
+def home_packs_dir() -> Path:
+    """`$OPENFACULTY_HOME/fields/` -- where `init-field` writes, and the
+    second place `load()` looks for a shipped name. Reads `config.HOME`
+    lazily (not at import time) so tests can set `OPENFACULTY_HOME` first."""
+    from openfaculty.config import HOME
+    return HOME / "fields"
+
+
+def home_packs() -> list[str]:
+    """Names of the field packs a user has written with `init-field`."""
+    d = home_packs_dir()
+    if not d.is_dir():
+        return []
+    return sorted(p.stem for p in d.glob("*.json"))
+
+
 def load(name_or_path: str) -> FieldPack:
     """Load a field pack by shipped name or by a path to the user's own JSON.
 
-    A shipped name (e.g. `"phage"`) is tried first; anything that is not a
-    known shipped name is tried as a filesystem path. Either way the result
-    is validated against `REQUIRED_KEYS`, and a malformed pack raises with a
-    message a user can act on -- naming the missing keys and, for an unknown
-    shipped name, every pack that IS available.
+    Resolution order: a name shipped with the package, then a name under
+    `$OPENFACULTY_HOME/fields/` (where `init_field()` writes -- that folder
+    is never in the repo, already covered by the data/home `.gitignore`),
+    then a filesystem path. Either way the result is validated against
+    `REQUIRED_KEYS`, and a malformed pack raises with a message a user can
+    act on -- naming the missing keys and, for an unknown name, every pack
+    that IS available from either location.
     """
     shipped = PACKS_DIR / f"{name_or_path}.json"
+    home_pack = home_packs_dir() / f"{name_or_path}.json"
     if shipped.is_file():
         where = str(shipped)
         data = json.loads(shipped.read_text(encoding="utf-8"))
+    elif home_pack.is_file():
+        where = str(home_pack)
+        data = json.loads(home_pack.read_text(encoding="utf-8"))
     else:
         p = Path(name_or_path)
         if not p.is_file():
             known = shipped_packs()
+            known_home = home_packs()
             raise SystemExit(
                 f"no such field pack: {name_or_path!r}\n"
                 f"  shipped packs: {', '.join(known) or 'none'}\n"
+                f"  your own packs ({home_packs_dir()}): "
+                f"{', '.join(known_home) or 'none'}\n"
                 f"  Not a shipped name and not a file on disk. Pass a "
                 f"shipped pack name (above) or a path to your own JSON pack "
-                f"-- see openfaculty/fields/phage.json for the shape.")
+                f"-- see openfaculty/fields/phage.json for the shape, or "
+                f"run `openfaculty init-field NAME --terms \"...\"` to "
+                f"write one with no model call.")
         where = str(p)
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
@@ -176,4 +215,71 @@ def load(name_or_path: str) -> FieldPack:
         name=data["name"], question=data["question"],
         stems={k: list(v) for k, v in data["stems"].items()},
         concepts=concepts, source_path=where,
+        measured=bool(data.get("measured", False)),
     )
+
+
+def _escape_term(term: str) -> str:
+    """A term as a word-boundary regex, so `init-field` makes no model call
+    and still produces a usable `Concept.pattern`: `re.escape` handles any
+    punctuation in the term, and `\\b` on each side keeps a short term from
+    matching inside an unrelated longer word."""
+    return r"\b" + re.escape(term.strip()) + r"\b"
+
+
+def init_field(name: str, terms: list[str], question: str | None = None,
+               home: Path | None = None) -> Path:
+    """Write `$OPENFACULTY_HOME/fields/<name>.json` from a plain term list.
+
+    No model call. Each term becomes:
+      * a stem for every source `init-field` can write for (`nih`, `nsf`,
+        `ukri`, `cordis` -- see `INIT_FIELD_SOURCES`)
+      * one concept: `pattern` is the term, escaped and word-bounded;
+        `label` is the term as given; `why` is the fixed sentence
+        "you listed this term" -- true of every concept this function
+        writes, and the honest alternative to inventing a measured-sounding
+        reason for a list nothing has measured.
+
+    The pack is written with `measured: false` (the default), so
+    `generic_relevance` ranks it and every caller prints the UNMEASURED
+    line. That is not a defect to fix here -- MEASURING it (labelling,
+    scoring, a bench/ row) is the whole reason `bench/` exists, and
+    writing a pack is not the same action as benching one.
+    """
+    terms = [t.strip() for t in terms if t.strip()]
+    if not terms:
+        raise SystemExit("init-field: --terms produced no usable terms "
+                          "after stripping -- pass at least one")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
+        raise SystemExit(
+            f"init-field: {name!r} is not a usable field name -- use "
+            f"lowercase letters, digits and hyphens only (like the shipped "
+            f"packs: phage, civil-engineering)")
+
+    stems = {src: list(terms) for src in INIT_FIELD_SOURCES}
+    concepts = [
+        {
+            "key": re.sub(r"[^a-z0-9]+", "_", t.lower()).strip("_") or f"term_{i}",
+            "label": t,
+            "pattern": _escape_term(t),
+            "why": "you listed this term",
+            "disqualifiers": [],
+        }
+        for i, t in enumerate(terms)
+    ]
+    pack = {
+        "name": name,
+        "question": question or (
+            f"Is {name.replace('-', ' ')} research the SUBJECT of this "
+            f"text -- does it study one of your listed terms directly, "
+            f"rather than mentioning one in passing?"),
+        "stems": stems,
+        "concepts": concepts,
+        "measured": False,
+    }
+
+    out_dir = (home or home_packs_dir())
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"{name}.json"
+    out_path.write_text(json.dumps(pack, indent=2) + "\n", encoding="utf-8")
+    return out_path

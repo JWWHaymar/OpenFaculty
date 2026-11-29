@@ -118,6 +118,31 @@ def main(argv: list[str] | None = None) -> int:
         print(QUICKSTART.strip())
         return 0
 
+    if cmd == "init-field":
+        import argparse
+        from openfaculty import fields as _fields
+        ap = argparse.ArgumentParser(prog="openfaculty init-field",
+            description="Write a new field pack from a plain term list, no "
+                         "model call.")
+        ap.add_argument("name", help="lowercase-and-hyphens pack name")
+        ap.add_argument("--terms", required=True,
+                        help="comma-separated terms, e.g. "
+                             "\"soil microbiome,rhizosphere\"")
+        ap.add_argument("--question",
+                        help="override the auto-generated subject question")
+        args = ap.parse_args(rest)
+        out = _fields.init_field(args.name, args.terms.split(","),
+                                  question=args.question)
+        print(f"wrote {out}")
+        print(f"ranking for {args.name} is UNMEASURED: bench it with bench/ "
+              f"(see README).")
+        return 0
+
+    if cmd == "shortlist":
+        from openfaculty import nsf as _nsf
+        sys.argv = ["shortlist"] + rest
+        return _nsf.main() or 0
+
     if cmd == "setup":
         print("OpenFaculty stores everything locally. Nothing is uploaded.\n")
         print(f"  home   {config.HOME}")

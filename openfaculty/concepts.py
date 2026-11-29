@@ -617,6 +617,31 @@ def understand(text: str, pack: "_fields.FieldPack | None" = None) -> Understand
     return u
 
 
+def generic_relevance(u: "Understanding") -> int:
+    """Relevance tier for a pack with no measured bench (`pack.measured`
+    False -- see `fields.FieldPack.measured`).
+
+    `grants.relevance` / `nsf.read_lead` are calibrated scorers, fitted and
+    checked against labelled phage abstracts in `bench/`. A field written by
+    `init_field()` has no such calibration, so this function does not try to
+    imitate that scorer -- it counts the DISTINCT pack concepts the abstract
+    read ANY reading for (right or wrong-sense; an init-field concept has no
+    disqualifiers, so every reading is `ok`), and maps that count to the same
+    1-4 tier scale so callers can reuse one `--min-rel` flag:
+
+        0 concepts -> 1 (incidental/no match)
+        1 concept  -> 2
+        2 concepts -> 3
+        3+ concepts -> 4
+
+    This is a count, not a verdict, and every caller using it must print the
+    UNMEASURED line (see `fields.FieldPack.measured` and the callers in
+    `nsf.py` / `outreach.py`).
+    """
+    n = len({r.concept.key for r in u.readings})
+    return min(4, n + 1)
+
+
 # ── WHY IT FITS, IN SENTENCES ────────────────────────────────────────────────
 def fit_reasons(u: Understanding) -> list[str]:
     """Sentences explaining the fit, each carrying the phrase that justified it.

@@ -20,5 +20,6 @@
       "liquefaction"
     ]
   },
-  "concepts": []
+  "concepts": [],
+  "measured": false
 }

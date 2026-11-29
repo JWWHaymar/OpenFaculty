@@ -440,7 +440,7 @@ def backfill_emails(limit: int = 0, verbose: bool = True) -> tuple[int, int, int
     return attempted, filled, refused
 
 
-def read_lead(row) -> tuple[int, object]:
+def read_lead(row, field: str = "phage") -> tuple[int, object]:
     """Relevance and reading for an NSF award.
 
     Deliberately the same tiers as `grants.relevance` so the two funders can be
@@ -449,10 +449,21 @@ def read_lead(row) -> tuple[int, object]:
     host is simply not a pathogen, so it cannot reach tier 4 (which requires a
     named organism from `concepts.EVIDENCED_ORGANISMS`) and should not be pushed
     below tier 3.
-    """
-    from openfaculty.concepts import understand
 
-    u = understand(f"{row['title']}\n{row['abstract'] or ''}")
+    This tiered logic is the phage scorer, calibrated against `bench/`, and
+    it is used for ANY pack with `measured: true` (currently only phage).
+    An unmeasured pack (any `init-field` pack, and `civil-engineering` as
+    shipped) is scored by `concepts.generic_relevance` instead -- a concept
+    count, not this calibrated logic -- so the phage bench cannot move by
+    routing another field's abstracts through code this measurement covers.
+    """
+    from openfaculty import fields as _fields
+    from openfaculty.concepts import generic_relevance, understand
+
+    pack = _fields.load(field)
+    u = understand(f"{row['title']}\n{row['abstract'] or ''}", pack=None if field == "phage" else pack)
+    if not pack.measured:
+        return generic_relevance(u), u
     keys = {r.concept.key for r in u.readings if r.ok}
     phage = "phage_biology" in keys or "antiphage_defense" in keys
     if phage and u.evidenced_organisms:
@@ -481,7 +492,7 @@ def report(limit: int = 30, state: str | None = None, min_rel: int = 3,
         print("No NSF leads stored. Run: python nsf.py --collect")
         return
 
-    read = [(r, *read_lead(r)) for r in rows]
+    read = [(r, *read_lead(r, field=field)) for r in rows]
     read = [(r, rel, u) for r, rel, u in read if rel >= min_rel]
     read.sort(key=lambda x: (-x[1],
                              {"CT": 0, "MA": 1, "NY": 2, "RI": 3}.get(
@@ -541,14 +552,18 @@ def report(limit: int = 30, state: str | None = None, min_rel: int = 3,
               "NIH does not.\nThe bench operations transfer directly: plaque assays, "
               "host range, EOP, phage\ngenomics. The question differs, not the hands.")
     else:
-        # Honest, and it states the KNOWN limitation rather than an upsell.
-        # Measured on a live civil-engineering run: 41 of 776 stored awards
-        # (5.3%) produce any concept reading at all.
-        print(f"\nField: {field}. NSF reaches directorates NIH cannot, which is why "
-              f"this sweep\nexists -- but the relevance ranking is still calibrated "
-              f"on phage vocabulary,\nso a low 'relevant' count here means the SCORER "
-              f"is out of its depth, not that\nthe field is unfunded. Read the stored "
-              f"leads directly until that is fixed.")
+        from openfaculty import fields as _fields
+        pack = _fields.load(field)
+        if pack.measured:
+            print(f"\nField: {field}. NSF reaches directorates NIH cannot, which is "
+                  f"why this sweep\nexists -- but the relevance ranking is still "
+                  f"calibrated on phage vocabulary,\nso a low 'relevant' count here "
+                  f"means the SCORER is out of its depth, not that\nthe field is "
+                  f"unfunded. Read the stored leads directly until that is fixed.")
+        else:
+            print(f"\nranking for {field} is UNMEASURED: bench it with bench/ "
+                  f"(see README). The number above is a concept count, not a "
+                  f"calibrated score -- read the stored leads directly.")
     print("\nA lead is NOT a job. YOU contact people; this tool never will.")
 
 

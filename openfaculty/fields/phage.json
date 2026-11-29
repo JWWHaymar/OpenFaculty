@@ -151,5 +151,6 @@
       "why": "Uses the word phage for an antibody method. Recognised so it can be told apart from phage biology, not to score it: bench phage experience does not particularly transfer, and claiming it would overstate.",
       "disqualifiers": []
     }
-  ]
+  ],
+  "measured": true
 }
