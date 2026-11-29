@@ -1,34 +1,35 @@
 #!/usr/bin/env python3
 """
-label.py - an INDEPENDENT label set, because the release standard's ground truth is circular.
+label.py - an INDEPENDENT label set, for any field pack, because the release
+standard's ground truth is circular (see the long version of this argument in
+`bench/README.md`: scoring a challenger against the incumbent's own output
+measures agreement, not correctness).
 
-THE PROBLEM THIS SOLVES
------------------------
-The release standard says SPECTER-2 "ships only if it reproduces the 28-PI phage
-ordering". But that ordering IS `concepts.py`'s output. Scoring a challenger
-against the incumbent's own output measures agreement, not correctness: a
-perfect score would mean the new layer is a slower copy of the old one, and the
-old layer's mistakes would be re-labelled as the target.
+ONE SCRIPT, NOT ONE PER FIELD
+------------------------------
+This used to be two near-identical files (`label.py` for phage/NIH,
+`label_civil.py` for civil-engineering/NSF) that differed only in: which
+table they sampled from, how they stratified, and the wording of one
+question. Both are now `--field NAME`:
 
-So the comparison needs a third party. This script asks a model that has never
-seen either scorer ONE question per grant abstract, and keeps the sentence it
-quoted as evidence:
+  * `--field phage` (default) samples NIH `grant_leads`, stratified by the
+    INCUMBENT's tier (`openfaculty.grants.relevance`) so every tier gets
+    audited. Writes `bench/labels.jsonl`. Unchanged behaviour/output from the
+    original `label.py`.
+  * any other field samples NSF `nsf_leads` restricted to the pack's own
+    `stems["nsf"]` topics, round-robin across topics so one high-volume topic
+    does not dominate. Writes `bench/labels-<field>.jsonl` (civil-engineering
+    keeps its original `bench/labels-civil.jsonl` name for compatibility with
+    labels already collected; a brand-new field gets `labels-<field>.jsonl`).
 
-    Is this grant about BACTERIOPHAGE BIOLOGY -- phage as the subject of study
-    (biology, therapy, ecology, genomics, host interaction, antiphage defence)
-    -- as opposed to phage used only as a TOOL (phage display, PhIP-seq, VLP
-    vaccine scaffold, lambda-red recombineering) or not mentioned at all?
+The labelling QUESTION comes from the pack's `question` field. If a pack has
+no usable question (empty/missing -- a hand-written pack someone forgot to
+fill in), a generic default is built from the pack's name, in the same style
+`fields.init_field()` already uses for packs it writes itself.
 
-That is the exact distinction `concepts.py` was written to make, stated without
-reference to how it makes it. Groq is used as a RETRIEVAL/READING tool: it is
-given the abstract and must quote from it. It is not asked for a score, a tier,
-or a confidence (self-reported confidence measured AUROC 0.444 in this project).
-
-OUTPUT
-------
-JSONL at bench/labels.jsonl: {project_num, subject: bool, tool_only: bool,
-quote: str, organisms: [...]}. Re-runnable and resumable; existing rows are
-kept so a crashed run does not re-spend tokens.
+The key comes from `GROQ_API_KEY`; with no key set this exits cleanly (2),
+because users bring their own key -- this project makes no Groq calls on
+their behalf without one.
 """
 from __future__ import annotations
 
@@ -43,31 +44,42 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LABELS = HERE / "labels.jsonl"
+sys.path.insert(0, str(HERE.parent))
 DB = Path(os.environ.get("OPENFACULTY_DB", Path.home() / ".openfaculty" / "openfaculty.db"))
 MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 URL = "https://api.groq.com/openai/v1/chat/completions"
 
-PROMPT = """You are reading one research grant abstract. Answer ONE question about it.
+# civil-engineering's labels predate --field and already exist under this name.
+LABELS_ALIASES = {"civil-engineering": "labels-civil.jsonl", "phage": "labels.jsonl"}
 
-QUESTION: Is BACTERIOPHAGE BIOLOGY the SUBJECT of this research?
 
-"Subject" means the phage (or the bacterial defence against it) is what is being
-studied: phage biology, phage therapy, phage ecology or genomics, phage-host
-interaction, phage engineering as a therapeutic, or bacterial antiphage defence
-systems (CRISPR against phage, restriction-modification, retrons, CBASS).
+def labels_path(field: str) -> Path:
+    return HERE / LABELS_ALIASES.get(field, f"labels-{field}.jsonl")
 
-"Subject" is FALSE when phage appears only as a laboratory TOOL or scaffold:
-phage display for antibody discovery, PhIP-seq serology, phage-derived VLP used
-as a vaccine carrier, lambda-red recombineering, M13 as a nanomaterial, or
-phage-display libraries. It is also FALSE when phage is not mentioned at all.
 
-Also report which bacterial species are named as study organisms, using full
-binomials as written or as expanded from an abbreviation (e.g. "E. coli" ->
-"Escherichia coli").
+def question_for(field: str) -> str:
+    from openfaculty import fields as _fields
+    pack = _fields.load(field)
+    q = (pack.question or "").strip()
+    if q:
+        return q
+    return (f"Is {field.replace('-', ' ')} research the SUBJECT of this text -- "
+            f"does it study the topic directly, rather than mentioning it only "
+            f"in passing or as a tool for something else?")
+
+
+def build_prompt(field: str) -> str:
+    question = question_for(field)
+    return f"""You are reading one research abstract. Answer ONE question about it.
+
+QUESTION: {question}
+
+Also report which bacterial species (if any) are named as study organisms,
+using full binomials as written or as expanded from an abbreviation (e.g.
+"E. coli" -> "Escherichia coli"). Leave this empty for a non-biology field.
 
 Return STRICT JSON, no prose, no markdown fence:
-{"subject": true|false, "tool_only": true|false, "quote": "<=200 chars copied VERBATIM from the abstract that decides it, or \\"\\" if phage is absent", "organisms": ["Genus species", ...]}
+{{"subject": true|false, "tool_only": true|false, "quote": "<=200 chars copied VERBATIM from the abstract that decides it, or \\"\\" if absent", "organisms": ["Genus species", ...]}}
 
 ABSTRACT:
 TITLE: %s
@@ -76,7 +88,7 @@ TITLE: %s
 """
 
 
-def ask(key: str, title: str, abstract: str, tries: int = 4) -> dict | None:
+def ask(key: str, prompt_tmpl: str, title: str, abstract: str, tries: int = 4) -> dict | None:
     # MEASURED: `openai/gpt-oss-120b` is a REASONING model -- it spends tokens
     # in a `reasoning` field before emitting `content`. At max_tokens=400 the
     # abstract-reading prompt returned content='' with finish_reason='length'
@@ -87,7 +99,7 @@ def ask(key: str, title: str, abstract: str, tries: int = 4) -> dict | None:
         "temperature": 0,
         "max_tokens": 1600,
         "reasoning_effort": "low",
-        "messages": [{"role": "user", "content": PROMPT % (title, abstract[:6000])}],
+        "messages": [{"role": "user", "content": prompt_tmpl % (title, abstract[:6000])}],
     }).encode()
     req = urllib.request.Request(
         URL, data=body,
@@ -123,12 +135,12 @@ def ask(key: str, title: str, abstract: str, tries: int = 4) -> dict | None:
     return None
 
 
-def sample(n_per_tier: int, seed: int = 7) -> list[dict]:
+def sample_phage(n_per_tier: int, seed: int = 7) -> tuple[list[dict], str]:
     """Stratified by the INCUMBENT's tier, so every tier is audited.
 
     Stratifying on concepts.py does not bias the labels (the labeller never
-    sees the tier); it guarantees the audit does not consist almost entirely of
-    tier-1 leads, which are 60% of the table.
+    sees the tier); it guarantees the audit does not consist almost entirely
+    of tier-1 leads, which are 60% of the table.
     """
     sys.path.insert(0, str(HERE.parent))
     from openfaculty.grants import relevance
@@ -140,35 +152,80 @@ def sample(n_per_tier: int, seed: int = 7) -> list[dict]:
         " where abstract is not null and length(abstract) > 300")]
     for r in rows:
         r["tier"] = relevance(r["title"], r["dept_type"] or "", r["abstract"] or "")
+        r["id_key"] = "project_num"
     rng = random.Random(seed)
     out = []
     for tier in (1, 2, 3, 4):
         pool = [r for r in rows if r["tier"] == tier]
         rng.shuffle(pool)
         out += pool[:n_per_tier]
-    return out
+    return out, "project_num"
+
+
+def sample_nsf(field: str, n: int, seed: int = 7) -> tuple[list[dict], str]:
+    """n awards for `field`, drawn evenly across the pack's own NSF topic
+    stems so one high-volume topic does not dominate."""
+    sys.path.insert(0, str(HERE.parent))
+    from openfaculty import fields as _fields
+
+    pack = _fields.load(field)
+    topics = pack.stems.get("nsf") or []
+    if not topics:
+        raise SystemExit(f"field {field!r} has no NSF stems to sample from "
+                          f"(pack.stems['nsf'] is empty)")
+
+    conn = sqlite3.connect(DB)
+    conn.row_factory = sqlite3.Row
+    placeholders = ",".join("?" * len(topics))
+    rows = [dict(r) for r in conn.execute(
+        f"select award_id, title, abstract, topic from nsf_leads"
+        f" where topic in ({placeholders})"
+        f" and abstract is not null and length(abstract) > 300",
+        topics)]
+    conn.close()
+    rng = random.Random(seed)
+    rng.shuffle(rows)
+    by_topic: dict[str, list[dict]] = {}
+    for r in rows:
+        by_topic.setdefault(r["topic"], []).append(r)
+    out: list[dict] = []
+    while len(out) < n and any(by_topic.values()):
+        for t in list(by_topic):
+            if by_topic[t]:
+                out.append(by_topic[t].pop())
+                if len(out) >= n:
+                    break
+    return out[:n], "award_id"
 
 
 def main() -> int:
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--per-tier", type=int, default=40)
+    ap.add_argument("--field", default="phage")
+    ap.add_argument("--per-tier", type=int, default=40, help="phage only")
+    ap.add_argument("--n", type=int, default=70, help="non-phage fields only")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
-    rows = sample(a.per_tier)
+    prompt_tmpl = build_prompt(a.field)
+    if a.field == "phage":
+        rows, id_key = sample_phage(a.per_tier)
+    else:
+        rows, id_key = sample_nsf(a.field, a.n)
+
+    out_path = labels_path(a.field)
     done = {}
-    if LABELS.exists():
-        for line in LABELS.read_text().splitlines():
+    if out_path.exists():
+        for line in out_path.read_text().splitlines():
             if line.strip():
                 d = json.loads(line)
-                done[d["project_num"]] = d
-    todo = [r for r in rows if r["project_num"] not in done]
+                done[d[id_key]] = d
+    todo = [r for r in rows if r[id_key] not in done]
     print(f"{len(rows)} sampled, {len(done)} already labelled, {len(todo)} to do")
     if a.dry_run:
         if todo:
             print("---- PROMPT THAT WOULD BE SENT ----")
-            print(PROMPT % (todo[0]["title"], (todo[0]["abstract"] or "")[:800]))
+            print(prompt_tmpl % (todo[0]["title"], (todo[0]["abstract"] or "")[:800]))
         return 0
 
     key = os.environ.get("GROQ_API_KEY")
@@ -177,15 +234,19 @@ def main() -> int:
         return 2
 
     failed = 0
-    with LABELS.open("a") as fh:
+    with out_path.open("a") as fh:
         for i, r in enumerate(todo, 1):
-            d = ask(key, r["title"], r["abstract"] or "")
+            d = ask(key, prompt_tmpl, r["title"], r["abstract"] or "")
             if d is None:
                 failed += 1
-                print(f"  [{i}/{len(todo)}] FAILED {r['project_num']}")
+                print(f"  [{i}/{len(todo)}] FAILED {r[id_key]}")
                 continue
-            d["project_num"] = r["project_num"]
-            d["tier"] = r["tier"]
+            d[id_key] = r[id_key]
+            if a.field == "phage":
+                d["tier"] = r["tier"]
+            else:
+                d["topic"] = r["topic"]
+                d["source"] = "nsf"
             fh.write(json.dumps(d) + "\n")
             fh.flush()
             if i % 20 == 0:

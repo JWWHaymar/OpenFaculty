@@ -18,7 +18,7 @@ field, as each one gets measured -- not what the tool merely collects.
 | field | source | n | labelling | relevance scorer | result |
 |---|---|---|---|---|---|
 | phage (bench/labels.jsonl) | NIH | n=133 | Groq subject/tool-only/absent, stratified by incumbent tier | `concepts.py` | F1 0.826, AUROC 0.895 (see "The result" below) |
-| civil engineering (bench/labels-civil.jsonl) | NSF | n=70 | Groq subject/tool-only/absent, round-robin across 7 measured query stems | **none** -- `nsf.read_lead` is phage/bacteriology-only | **refused**: all 70 abstracts score tier 1 regardless of the independent label (23 true subject, 47 false); `--min-rel 1..4` over the full 776-row civil-engineering table returns 0 leads at tier >=2 except one false positive (an oxidation-chemistry grant matched "phage biology" on an unrelated phrase). Collection works (776 rows, 7 topics); ranking is unmeasured and must not be shown to a user as if it meant anything. |
+| civil engineering (bench/labels-civil.jsonl) | NSF | n=70 | Groq subject/tool-only/absent, round-robin across 7 measured query stems | `concepts.generic_relevance` via `nsf.read_lead(field="civil-engineering")` | re-scored by `bench/score.py --field civil-engineering`, no new Groq calls: precision 0.000, recall 0.000, F1 0.000, AUROC 0.500 (n=70, 23 true subject by the independent labels). No longer refused -- it runs and reports a number -- but the number says there is no signal: the shipped `civil-engineering.json` pack ships with `"concepts": []`, so every abstract reads 0 concepts and lands on tier 1 regardless of the label. Collection works (776 rows, 7 topics); the pack still has no written concept list, so this is an honest null, not a working ranking. |
 
 Civil engineering was chosen because it is the only second field with
 measured NSF/UKRI query stems already in `nsf.py` (`FIELDS_OF_STUDY`), so
@@ -85,7 +85,8 @@ though the module's own docstring argues that it should.
 
 | File | What it does | Costs |
 |---|---|---|
-| `label.py` | Asks a model that has seen neither scorer one question per abstract, and keeps the sentence it quoted. Resumable. | Groq |
+| `label.py` | `--field NAME` labels any pack: phage samples NIH, any other field samples NSF by the pack's own topics. Merged from the former `label.py` + `label_civil.py` into one script. Asks a model that has seen neither scorer one question per abstract, and keeps the sentence it quoted. Resumable. | Groq |
+| `score.py` | `--field NAME` scores a field's existing label file against its ranker and prints precision/recall/F1/AUROC with n; never calls Groq. | free |
 | `labels.jsonl` | 133 labels, stratified 40 per incumbent tier. | — |
 | `semantic.py` | The candidate: SPECTER-2 with WANT and NOT-WANT anchors, scored as a margin. Resumable. | 5.8 GB venv |
 | `scores.jsonl` | The challenger's margin per abstract. | — |
@@ -101,8 +102,9 @@ Nothing here is imported by the package. `bench/` is the evidence, not the tool.
 ```bash
 source ~/.config/awy/groq.env
 python3 bench/test_bench.py                 # the benchmark's own tests
-python3 bench/label.py --per-tier 40        # ~8 min, resumable
+python3 bench/label.py --field phage --per-tier 40   # ~8 min, resumable
 python3 bench/compare.py                    # the raw head-to-head
+python3 bench/score.py --field civil-engineering  # any field's F1/AUROC, no Groq
 python3 bench/honest.py                     # the verdict; exit 1 = does not ship
 python3 bench/adjudicate.py                 # exit 1 if it has gone stale
 ```

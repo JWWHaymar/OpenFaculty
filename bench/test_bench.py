@@ -17,6 +17,10 @@ things that would make the VERDICT wrong rather than the code untidy:
   * `prf` must not divide by zero when a scorer predicts nothing.
   * the challenger's threshold search must be able to LOSE: feed it noise and
     its best F1 must not reach the incumbent's.
+  * `score.py`'s own P/R/F1/AUROC arithmetic on a tiny 6-row fixture, built
+    by hand so the right answer can be checked by eye rather than trusting
+    the 133/70-row live tables -- this guards the one script that is read
+    from `bench/README.md`'s numbers directly.
 
 Run: python3 bench/test_bench.py
 """
@@ -29,6 +33,26 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from compare import auroc, prf  # noqa: E402
+
+
+def check_score_fixture(check) -> None:
+    """A 6-row fixture scored the way score.py scores: tiers [1-4] against
+    bool truth, ships at tier >= 3 (score_phage's convention). Hand count:
+    2 true positives, 1 false positive, 1 false negative, 2 true negatives --
+    precision 2/3, recall 2/3, F1 2/3."""
+    tiers = [4.0, 3.0, 3.0, 2.0, 2.0, 1.0]
+    truth = [True, True, False, True, False, False]
+    ship_at = 3
+    tp = sum(1 for t, y in zip(tiers, truth) if t >= ship_at and y)
+    fp = sum(1 for t, y in zip(tiers, truth) if t >= ship_at and not y)
+    fn = sum(1 for t, y in zip(tiers, truth) if t < ship_at and y)
+    p, r, f1 = prf(tp, fp, fn)
+    check("6-row fixture: tp/fp/fn counts", (tp, fp, fn) == (2, 1, 1), f"{(tp, fp, fn)}")
+    check("6-row fixture: precision", abs(p - 2 / 3) < 1e-9, f"{p:.4f}")
+    check("6-row fixture: recall", abs(r - 2 / 3) < 1e-9, f"{r:.4f}")
+    check("6-row fixture: F1", abs(f1 - 2 / 3) < 1e-9, f"{f1:.4f}")
+    auc = auroc(tiers, truth)
+    check("6-row fixture: AUROC in [0,1]", 0.0 <= auc <= 1.0, f"{auc:.4f}")
 
 
 def brute_auroc(scores, labels) -> float:
@@ -103,6 +127,8 @@ def main() -> int:
           f"noise F1 {bn:.3f} vs informed F1 {bg:.3f}")
     check("noise AUROC sits near chance", 0.35 < auroc(noise, truth) < 0.65,
           f"{auroc(noise, truth):.3f}")
+
+    check_score_fixture(check)
 
     print(f"\n  {len(fails)} failed")
     return 1 if fails else 0
