@@ -18,7 +18,7 @@ field, as each one gets measured -- not what the tool merely collects.
 | field | source | n | labelling | relevance scorer | result |
 |---|---|---|---|---|---|
 | phage (bench/labels.jsonl) | NIH | n=133 | Groq subject/tool-only/absent, stratified by incumbent tier | `concepts.py` | F1 0.826, AUROC 0.895 (see "The result" below) |
-| civil engineering (bench/labels-civil.jsonl) | NSF | n=70 | Groq subject/tool-only/absent, round-robin across 7 measured query stems | `concepts.generic_relevance` via `nsf.read_lead(field="civil-engineering")` | re-scored by `bench/score.py --field civil-engineering`, no new Groq calls: precision 0.000, recall 0.000, F1 0.000, AUROC 0.500 (n=70, 23 true subject by the independent labels). No longer refused -- it runs and reports a number -- but the number says there is no signal: the shipped `civil-engineering.json` pack ships with `"concepts": []`, so every abstract reads 0 concepts and lands on tier 1 regardless of the label. Collection works (776 rows, 7 topics); the pack still has no written concept list, so this is an honest null, not a working ranking. |
+| civil engineering (bench/labels-civil.jsonl) | NSF | n=70 | Groq subject/tool-only/absent, round-robin across 7 measured query stems | `concepts.generic_relevance` via `nsf.read_lead(field="civil-engineering")` | re-scored by `bench/score.py --field civil-engineering` after filling `civil-engineering.json`'s `concepts` (one per distinct nsf/ukri stem, via the G2 `init-field` rule), no new Groq calls: precision 0.385, recall 0.870, F1 0.533, AUROC 0.744 (n=70, 23 true subject by the independent labels). No longer a null: the pack now reads real concept hits instead of landing every abstract on tier 1. |
 
 Civil engineering was chosen because it is the only second field with
 measured NSF/UKRI query stems already in `nsf.py` (`FIELDS_OF_STUDY`), so
@@ -125,3 +125,9 @@ Stated so a later session can check it rather than re-argue it:
 * **A smaller model.** The case against is mostly the 5.8 GB. A ~90 MB MiniLM
   scoring within noise of SPECTER-2 would change the arithmetic, and the anchor
   machinery here would be reused unchanged.
+
+## score.py results
+
+| field | n | metrics |
+|---|---|---|
+| civil-engineering (re-scored by bench/score.py) | n=70 | P 0.385 R 0.870 F1 0.533 AUROC 0.744 |

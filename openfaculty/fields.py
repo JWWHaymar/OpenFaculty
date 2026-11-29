@@ -227,6 +227,27 @@ def _escape_term(term: str) -> str:
     return r"\b" + re.escape(term.strip()) + r"\b"
 
 
+def terms_to_concepts(terms: list[str], why: str) -> list[dict]:
+    """The G2 `init-field` rule for turning a plain term list into concept
+    dicts, shared by `init_field` and any pack that wants its concept layer
+    built from its own stems (e.g. `civil-engineering`): each term becomes a
+    word-bounded escaped pattern, with the term itself as the key/label and
+    `why` as the given reason."""
+    seen: dict[str, None] = {}
+    for t in terms:
+        seen.setdefault(t, None)
+    return [
+        {
+            "key": re.sub(r"[^a-z0-9]+", "_", t.lower()).strip("_") or f"term_{i}",
+            "label": t,
+            "pattern": _escape_term(t),
+            "why": why,
+            "disqualifiers": [],
+        }
+        for i, t in enumerate(seen)
+    ]
+
+
 def init_field(name: str, terms: list[str], question: str | None = None,
                home: Path | None = None) -> Path:
     """Write `$OPENFACULTY_HOME/fields/<name>.json` from a plain term list.
@@ -257,16 +278,7 @@ def init_field(name: str, terms: list[str], question: str | None = None,
             f"packs: phage, civil-engineering)")
 
     stems = {src: list(terms) for src in INIT_FIELD_SOURCES}
-    concepts = [
-        {
-            "key": re.sub(r"[^a-z0-9]+", "_", t.lower()).strip("_") or f"term_{i}",
-            "label": t,
-            "pattern": _escape_term(t),
-            "why": "you listed this term",
-            "disqualifiers": [],
-        }
-        for i, t in enumerate(terms)
-    ]
+    concepts = terms_to_concepts(terms, why="you listed this term")
     pack = {
         "name": name,
         "question": question or (

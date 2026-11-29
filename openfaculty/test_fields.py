@@ -45,8 +45,10 @@ def test_civil_engineering_pack_loads():
     # stems for it were never measured. Absent, not an empty list.
     assert "nih" not in pack.stems
     assert "cordis" not in pack.stems
-    # No concept layer yet for this field -- empty, not borrowed from phage.
-    assert pack.concepts == ()
+    # G3 c2: one concept per distinct nsf/ukri stem, via the G2 init-field rule.
+    assert len(pack.concepts) >= 7
+    assert {c.label for c in pack.concepts} >= set(pack.stems["nsf"])
+    assert all(c.why == "pack stem" for c in pack.concepts)
 
 
 def test_unknown_shipped_name_is_refused_with_a_clear_message():

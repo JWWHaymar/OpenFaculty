@@ -20,6 +20,70 @@
       "liquefaction"
     ]
   },
-  "concepts": [],
+  "concepts": [
+    {
+      "key": "geotechnical",
+      "label": "geotechnical",
+      "pattern": "\\bgeotechnical\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "liquefaction",
+      "label": "liquefaction",
+      "pattern": "\\bliquefaction\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "structural",
+      "label": "structural",
+      "pattern": "\\bstructural\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "seismic",
+      "label": "seismic",
+      "pattern": "\\bseismic\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "pavement",
+      "label": "pavement",
+      "pattern": "\\bpavement\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "earthquake_engineering",
+      "label": "earthquake engineering",
+      "pattern": "\\bearthquake\\ engineering\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "construction_materials",
+      "label": "construction materials",
+      "pattern": "\\bconstruction\\ materials\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "infrastructure",
+      "label": "infrastructure",
+      "pattern": "\\binfrastructure\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    },
+    {
+      "key": "soil_mechanics",
+      "label": "soil mechanics",
+      "pattern": "\\bsoil\\ mechanics\\b",
+      "why": "pack stem",
+      "disqualifiers": []
+    }
+  ],
   "measured": false
 }
