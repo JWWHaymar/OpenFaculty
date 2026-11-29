@@ -1,0 +1,33 @@
+# Build artefacts
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.pyc
+
+# The local data store. It holds real people's contact details, and it is
+# fully regenerable from the public APIs, so it must never be committed.
+# Default location is ~/.openfaculty, but a user may point OPENFACULTY_HOME
+# into a checkout, and a stray commit of this file would publish a list of
+# scientists' email addresses.
+*.db
+*.db-wal
+*.db-shm
+.openfaculty/
+data/
+
+# Generated shortlists name real people. Same reason.
+notes/
+*OUTREACH - Funded labs*.md
+*PIs - PhD Targets*.md
+
+# Your personal research profile (organisms, per-concept relation). It is
+# per-person data, not code, and must never be committed. The example is the
+# one exception, and it stays fictional/neutral on purpose.
+profile.json
+profile.*.json
+!profile.example.json
+
+# Environments
+venv/
+.venv/

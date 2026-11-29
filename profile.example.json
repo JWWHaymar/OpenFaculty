@@ -1,0 +1,19 @@
+{
+  "_comment": "Example profile, NOT a recommendation and NOT real. See README for the shape this file wants. Copy to $OPENFACULTY_HOME/profile.json (default ~/.openfaculty/profile.json) and replace every value with YOUR own documented work.",
+
+  "_evidenced_organisms_comment": "Organisms you have DOCUMENTED bench work in. Keep this short and honest: an organism you read about is not one you have worked in. Names must match what concepts.py's organism patterns return, e.g. 'Escherichia coli', 'Klebsiella pneumoniae'.",
+  "evidenced_organisms": ["Vibrio cholerae"],
+
+  "_relations_comment": "concept key -> evidenced | adjacent | context | blocked. Keys are concepts.py's Concept.key values (phage_biology, antiphage_defense, bacterial_genetics, amr, microbiology_bench, genomics, eukaryotic_cell, clinical_research, phage_display_method). Omit a key to leave it 'context'. This fictional example profile has a marine-microbiology bias, not the maintainer's.",
+  "relations": {
+    "phage_biology": "adjacent",
+    "antiphage_defense": "context",
+    "bacterial_genetics": "evidenced",
+    "amr": "context",
+    "microbiology_bench": "evidenced",
+    "genomics": "adjacent",
+    "eukaryotic_cell": "blocked",
+    "clinical_research": "blocked",
+    "phage_display_method": "context"
+  }
+}
